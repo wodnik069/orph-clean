@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark" data-accent="blue">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orph Clean</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left macOS Split-View Sidebar -->
+    <aside class="sidebar" aria-label="Навигация">
+      <div class="sidebar-brand">
+        <div class="brand-icon-wrap">
+          <img id="brandIcon" src="app_icon.png" alt="Orph Clean" class="brand-icon" />
+        </div>
+        <div class="brand-meta">
+          <div class="brand-title">Orph Clean</div>
+          <div class="brand-sub">Очистка остатков игр</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-scroll">
+        <div class="nav-group">
+          <button class="nav-item active" data-view="overview" id="navOverview">
+            <span class="nav-icon" data-icon="sparkles"></span>
+            <span class="nav-label">Обзор</span>
+          </button>
+          <button class="nav-item" data-view="all" id="navAll">
+            <span class="nav-icon" data-icon="layers"></span>
+            <span class="nav-label">Все объекты</span>
+            <span class="nav-badge" id="badgeAll">0</span>
+          </button>
+          <button class="nav-item" data-view="games" id="navGames">
+            <span class="nav-icon" data-icon="gamepad"></span>
+            <span class="nav-label">По играм</span>
+            <span class="nav-badge" id="badgeGames">0</span>
+          </button>
+        </div>
+
+        <div class="nav-section-title">Категории</div>
+        <div class="nav-group" id="sidebarCategories">
+          <div class="nav-empty-hint">Выполните сканирование</div>
+        </div>
+
+        <div class="nav-section-title">Инструменты</div>
+        <div class="nav-group">
+          <button class="nav-item" data-view="search" id="navSearch">
+            <span class="nav-icon" data-icon="search"></span>
+            <span class="nav-label">Поиск игры</span>
+          </button>
+          <button class="nav-item" data-view="exclusions" id="navExclusions">
+            <span class="nav-icon" data-icon="shield"></span>
+            <span class="nav-label">Исключения</span>
+            <span class="nav-badge muted" id="badgeExclusions">0</span>
+          </button>
+          <button class="nav-item" data-view="history" id="navHistory">
+            <span class="nav-icon" data-icon="clock"></span>
+            <span class="nav-label">История</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="env-pills">
+          <div class="env-pill" id="steamStatusPill" title="Статус клиента Steam">
+            <span class="status-dot" id="steamStatusDot"></span>
+            <span id="steamStatusText">Steam: проверка…</span>
+          </div>
+          <button class="env-pill clickable" id="adminStatusPill" title="Права доступа Windows">
+            <span class="env-pill-icon" data-icon="lock"></span>
+            <span id="adminStatusText">Обычный режим</span>
+          </button>
+        </div>
+        <button class="sidebar-settings-btn" id="openSettingsBtn" title="Настройки (Ctrl+,)">
+          <span class="nav-icon" data-icon="sliders"></span>
+          <span>Настройки</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Right Workspace -->
+    <div class="main-column">
+      <!-- Unified Frosted Toolbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="topbar-title" id="viewTitle">Обзор</h1>
+          <span class="topbar-subtitle" id="viewSubtitle">Готов к анализу библиотек Steam</span>
+        </div>
+
+        <div class="topbar-right">
+          <div class="search-field" id="topbarSearchWrap">
+            <span class="search-field-icon" data-icon="search"></span>
+            <input
+              type="text"
+              id="filterInput"
+              placeholder="Фильтр (Ctrl+F)"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button class="search-clear-btn hidden" id="clearFilterBtn" aria-label="Очистить">×</button>
+          </div>
+
+          <button class="icon-btn" id="inspectorToggleBtn" title="Инспектор (Ctrl+I)" aria-label="Инспектор">
+            <span data-icon="sidebarRight"></span>
+          </button>
+
+          <button class="icon-btn" id="themeToggleBtn" title="Сменить тему" aria-label="Сменить тему">
+            <span id="themeToggleIcon" data-icon="moon"></span>
+          </button>
+
+          <button class="btn btn-primary" id="scanBtn">
+            <span class="btn-icon" id="scanBtnIcon" data-icon="refresh"></span>
+            <span id="scanBtnLabel">Сканировать</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Thin Progress Indicator -->
+      <div class="progress-rail" id="progressRail" aria-hidden="true">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+
+      <!-- Status Strip (shown during active scan/cleanup) -->
+      <div class="activity-banner hidden" id="activityBanner">
+        <span class="spinner"></span>
+        <span class="activity-text" id="activityText">Сканирование…</span>
+        <button class="btn-link" id="cancelOpBtn">Остановить</button>
+      </div>
+
+      <!-- Workspace Body + Collapsible Inspector -->
+      <div class="workspace-body">
+        <main class="content-scroll" id="contentScroll">
+          <!-- VIEW 1: OVERVIEW -->
+          <section class="view active" id="view-overview">
+            <!-- Steam Running Caution -->
+            <div class="inline-notice warning hidden" id="steamRunningBanner">
+              <span class="notice-icon" data-icon="alert"></span>
+              <div class="notice-text">
+                <strong>Steam сейчас запущен.</strong> Для полной очистки кэша (<code>htmlcache</code>, <code>temp</code>, шейдеры) рекомендуется закрыть Steam перед удалением.
+              </div>
+              <button class="btn btn-xs btn-ghost" id="recheckSteamBtn">Обновить</button>
+            </div>
+
+            <!-- Hero Summary Card -->
+            <div class="hero-card">
+              <div class="hero-glow"></div>
+              <div class="hero-content">
+                <div class="hero-eyebrow" id="heroEyebrow">АНАЛИЗ СИСТЕМЫ</div>
+                <div class="hero-value-row">
+                  <div class="hero-metric" id="heroTotalSize">0 Б</div>
+                  <div class="hero-unit-note" id="heroTotalMeta">Нажмите «Сканировать», чтобы оценить объём остатков</div>
+                </div>
+                <div class="hero-stats-row">
+                  <div class="hero-stat">
+                    <span class="hero-stat-dot safe"></span>
+                    <span>Безопасно к очистке: <strong id="heroSafeSize">0 Б</strong></span>
+                    <span class="muted" id="heroSafeCount">(0)</span>
+                  </div>
+                  <div class="hero-stat">
+                    <span class="hero-stat-dot selected"></span>
+                    <span>Выбрано сейчас: <strong id="heroSelectedSize">0 Б</strong></span>
+                  </div>
+                  <div class="hero-stat hidden" id="heroExcludedStat">
+                    <span class="hero-stat-dot neutral"></span>
+                    <span>Исключено: <strong id="heroExcludedCount">0</strong></span>
+                  </div>
+                </div>
+              </div>
+              <div class="hero-actions">
+                <button class="btn btn-primary btn-lg" id="smartCleanBtn" disabled>
+                  <span class="btn-icon" data-icon="trash"></span>
+                  <span id="smartCleanLabel">Умная очистка</span>
+                </button>
+                <button class="btn btn-secondary btn-lg" id="reviewAllBtn" disabled>
+                  Посмотреть всё
+                </button>
+              </div>
+            </div>
+
+            <!-- macOS Storage Breakdown Bar -->
+            <div class="card storage-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Распределение найденных данных</h2>
+                  <p class="card-desc" id="storageHoverLabel">Наведите на сегмент, чтобы увидеть размер категории</p>
+                </div>
+                <div class="storage-total-label" id="storageTotalLabel">0 Б</div>
+              </div>
+              <div class="storage-bar" id="storageBar">
+                <div class="storage-bar-empty"></div>
+              </div>
+              <div class="storage-legend" id="storageLegend"></div>
+            </div>
+
+            <!-- Category Bento Grid -->
+            <div class="section-head">
+              <h2 class="section-title">Категории</h2>
+              <span class="section-meta" id="categoriesMeta"></span>
+            </div>
+            <div class="bento-grid" id="overviewBento"></div>
+
+            <!-- Steam Libraries Inset Grouped Card -->
+            <div class="section-head">
+              <h2 class="section-title">Библиотеки Steam</h2>
+              <button class="btn-link" id="changeSteamPathLink">Изменить путь…</button>
+            </div>
+            <div class="grouped-list" id="librariesList">
+              <div class="grouped-empty">Библиотеки будут определены при сканировании</div>
+            </div>
+          </section>
+
+          <!-- VIEW 2: FINDINGS TABLE (All or Specific Category) -->
+          <section class="view" id="view-findings">
+            <!-- Contextual Category / Admin / Save-file / CrashDumps banner -->
+            <div class="inline-notice info hidden" id="categoryNotice">
+              <span class="notice-icon" id="categoryNoticeIcon" data-icon="info"></span>
+              <div class="notice-text" id="categoryNoticeText"></div>
+              <label class="mac-switch-wrap hidden" id="steamDumpsSwitchWrap" title="Скрывать дампы сторонних программ (.dmp)">
+                <input type="checkbox" id="steamDumpsOnlyToggle" class="mac-switch-input" />
+                <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+                <span class="mac-switch-label">Только Steam-дампы</span>
+              </label>
+              <button class="btn btn-xs btn-primary hidden" id="categoryElevateBtn">От администратора</button>
+            </div>
+
+            <!-- Controls Bar -->
+            <div class="list-toolbar">
+              <div class="segmented" id="confSegment" role="tablist" aria-label="Фильтр надёжности">
+                <button class="seg-btn active" data-conf="all">Все</button>
+                <button class="seg-btn" data-conf="high">Безопасно</button>
+                <button class="seg-btn" data-conf="medium">Проверить</button>
+                <button class="seg-btn" data-conf="low">Кэш</button>
+              </div>
+
+              <div class="list-toolbar-right">
+                <div class="pill-group">
+                  <button class="pill-action" id="btnPickSafe" title="Выбрать только безопасные в текущем списке">Безопасные</button>
+                  <button class="pill-action" id="btnPickAll" title="Выбрать все показанные (Ctrl+A)">Все</button>
+                  <button class="pill-action" id="btnPickNone" title="Снять выбор с показанных">Снять</button>
+                </div>
+
+                <label class="select-wrap" title="Сортировка">
+                  <select id="sortSelect">
+                    <option value="size_desc">Размер: убыв.</option>
+                    <option value="size_asc">Размер: возр.</option>
+                    <option value="name_asc">Имя: А → Я</option>
+                    <option value="category_asc">Категория</option>
+                    <option value="confidence_asc">Статус</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <!-- Table Card -->
+            <div class="table-card" id="findingsTableCard">
+              <div class="table-head">
+                <div class="col-check">
+                  <button class="mac-check" id="headerCheckBtn" aria-label="Переключить все"></button>
+                </div>
+                <button class="col-name th-sort" data-sort="name">Объект</button>
+                <button class="col-cat th-sort" data-sort="category">Категория</button>
+                <button class="col-status th-sort" data-sort="confidence">Статус</button>
+                <button class="col-size th-sort right" data-sort="size">Размер</button>
+                <div class="col-actions"></div>
+              </div>
+              <div class="table-body" id="findingsList" role="list"></div>
+              <div class="empty-state hidden" id="findingsEmpty">
+                <div class="empty-icon" data-icon="checkCircle"></div>
+                <div class="empty-title" id="findingsEmptyTitle">Ничего не найдено</div>
+                <div class="empty-desc" id="findingsEmptyDesc">В этой категории нет остаточных файлов.</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 2B: GROUPED BY GAMES -->
+          <section class="view" id="view-games">
+            <div class="list-toolbar">
+              <div class="segmented" id="gamesFilterSegment" role="tablist" aria-label="Фильтр игр">
+                <button class="seg-btn active" data-gf="all">Все</button>
+                <button class="seg-btn" data-gf="sized">С файлами</button>
+                <button class="seg-btn" data-gf="multi">2+ следа</button>
+                <button class="seg-btn" data-gf="regonly">Только реестр</button>
+              </div>
+
+              <div class="list-toolbar-right">
+                <div class="pill-group">
+                  <button class="pill-action" id="btnGamesExpandAll" title="Развернуть показанные карточки">Развернуть</button>
+                  <button class="pill-action" id="btnGamesCollapseAll" title="Свернуть все карточки">Свернуть</button>
+                  <button class="pill-action" id="btnGamesPickSafe" title="Выбрать только безопасные объекты">Безопасные</button>
+                  <button class="pill-action" id="btnGamesPickNone" title="Снять выбор с показанных">Снять</button>
+                </div>
+
+                <label class="select-wrap" title="Сортировка игр">
+                  <select id="gamesSortSelect">
+                    <option value="size_desc">Размер: убыв.</option>
+                    <option value="count_desc">Следов: убыв.</option>
+                    <option value="name_asc">Имя: А → Я</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div class="games-stack" id="gamesList" role="list"></div>
+
+            <div class="empty-state hidden" id="gamesEmpty">
+              <div class="empty-icon" data-icon="gamepad"></div>
+              <div class="empty-title" id="gamesEmptyTitle">Игр не найдено</div>
+              <div class="empty-desc" id="gamesEmptyDesc">Попробуйте изменить фильтр или поисковый запрос.</div>
+            </div>
+
+            <div class="hidden" id="systemGroupsSection">
+              <div class="section-head">
+                <h2 class="section-title">Системные и общие данные</h2>
+                <span class="section-meta" id="systemGroupsMeta"></span>
+              </div>
+              <div class="games-stack" id="systemGroupsList" role="list"></div>
+            </div>
+          </section>
+
+          <!-- VIEW 3: DEEP GAME SEARCH (Spotlight-style) -->
+          <section class="view" id="view-search">
+            <div class="spotlight-box">
+              <h2 class="spotlight-title">Глубокий поиск следов игры</h2>
+              <p class="spotlight-sub">
+                Ищет папки в Steam, <code>Documents</code>, <code>My Games</code>, <code>Saved Games</code>, <code>AppData</code> (включая вложенные <code>Издатель / Игра</code>), <code>ProgramData</code> и реестре.
+              </p>
+              <form class="spotlight-form" id="gameSearchForm">
+                <span class="spotlight-icon" data-icon="search"></span>
+                <input
+                  type="text"
+                  id="gameQueryInput"
+                  placeholder="Введите название игры, например Cyberpunk 2077 или Elden Ring…"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button type="submit" class="btn btn-primary" id="runGameSearchBtn">Найти</button>
+              </form>
+              <div class="suggestion-wrap hidden" id="gameSuggestionsWrap">
+                <span class="suggestion-label">Удалённые игры на этом ПК:</span>
+                <div class="suggestion-chips" id="gameSuggestions"></div>
+              </div>
+            </div>
+
+            <div class="section-head hidden" id="gameSearchResultsHead">
+              <h2 class="section-title" id="gameSearchResultsTitle">Результаты</h2>
+              <div class="pill-group">
+                <button class="pill-action" id="btnSearchPickAll">Выбрать все</button>
+                <button class="pill-action" id="btnSearchPickNone">Снять</button>
+              </div>
+            </div>
+
+            <div class="table-card hidden" id="gameSearchTableCard">
+              <div class="table-body" id="gameSearchList"></div>
+            </div>
+
+            <div class="empty-state hidden" id="gameSearchEmpty">
+              <div class="empty-icon" data-icon="search"></div>
+              <div class="empty-title">Совпадений не найдено</div>
+              <div class="empty-desc">Попробуйте другое или более короткое название (например, часть имени папки разработчика).</div>
+            </div>
+          </section>
+
+          <!-- VIEW 4: EXCLUSIONS -->
+          <section class="view" id="view-exclusions">
+            <div class="section-head top">
+              <div>
+                <h2 class="section-title">Список исключений</h2>
+                <p class="section-desc">Эти пути и ключи реестра автоматически пропускаются при сканировании и не попадут под очистку.</p>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-secondary" id="addExclusionBtn">Добавить папку…</button>
+                <button class="btn btn-ghost hidden" id="clearExclusionsBtn">Очистить все</button>
+              </div>
+            </div>
+            <div class="grouped-list" id="exclusionsList"></div>
+          </section>
+
+          <!-- VIEW 5: HISTORY -->
+          <section class="view" id="view-history">
+            <div class="history-summary-grid">
+              <div class="metric-card">
+                <div class="metric-label">Всего освобождено</div>
+                <div class="metric-value accent" id="histTotalFreed">0 Б</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Удалено объектов</div>
+                <div class="metric-value" id="histTotalDeleted">0</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Ошибок за всё время</div>
+                <div class="metric-value" id="histTotalErrors">0</div>
+              </div>
+            </div>
+
+            <div class="section-head">
+              <h2 class="section-title">Журнал операций</h2>
+              <div class="btn-row">
+                <button class="btn btn-secondary btn-sm" id="openBackupsBtn">Бэкапы реестра (.reg)</button>
+                <button class="btn btn-secondary btn-sm" id="openLogsDirBtn">Папка логов</button>
+              </div>
+            </div>
+            <div class="grouped-list" id="historyList"></div>
+          </section>
+        </main>
+
+        <!-- Collapsible Finder-style Inspector Panel -->
+        <aside class="inspector hidden" id="inspectorPanel" aria-label="Свойства объекта">
+          <div class="inspector-head">
+            <span class="inspector-heading">Инспектор</span>
+            <button class="icon-btn sm" id="closeInspectorBtn" title="Закрыть (Esc)">×</button>
+          </div>
+          <div class="inspector-body" id="inspectorBody">
+            <div class="inspector-placeholder">
+              <div class="empty-icon sm" data-icon="info"></div>
+              <p>Выберите любой объект в списке, чтобы увидеть подробности, дату изменения и полный путь.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Sticky Translucent Bottom Action Dock (Never Clipped) -->
+      <footer class="action-dock hidden" id="actionDock">
+        <div class="dock-left">
+          <div class="dock-summary">
+            <span class="dock-size" id="dockSelectedSize">0 Б</span>
+            <span class="dock-count" id="dockSelectedCount">Выбрано 0 объектов</span>
+          </div>
+          <div class="dock-divider"></div>
+          <label class="mac-switch-wrap" title="Удалить напрямую с диска, минуя Корзину Windows">
+            <input type="checkbox" id="permanentToggle" class="mac-switch-input" />
+            <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+            <span class="mac-switch-label" id="permanentLabel">Навсегда (без Корзины)</span>
+          </label>
+        </div>
+
+        <div class="dock-right">
+          <button class="btn btn-secondary" id="exportBtn" title="Сохранить отчёт в JSON или TXT">
+            <span class="btn-icon" data-icon="share"></span>
+            <span>Экспорт…</span>
+          </button>
+          <button class="btn btn-secondary" id="dryRunBtn" title="Проверить список без реального удаления" disabled>
+            Симуляция
+          </button>
+          <button class="btn btn-primary" id="deleteBtn" disabled>
+            <span class="btn-icon" data-icon="trash"></span>
+            <span id="deleteBtnLabel">В Корзину</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- macOS Sheet Modal Backdrop -->
+  <div class="sheet-backdrop hidden" id="sheetBackdrop" role="dialog" aria-modal="true">
+    <div class="sheet" id="sheetBox">
+      <div class="sheet-icon-wrap hidden" id="sheetIconWrap"></div>
+      <h2 class="sheet-title" id="sheetTitle"></h2>
+      <div class="sheet-body" id="sheetBody"></div>
+      <div class="sheet-actions" id="sheetActions"></div>
+    </div>
+  </div>
+
+  <!-- macOS Settings Sheet -->
+  <div class="sheet-backdrop hidden" id="settingsBackdrop" role="dialog" aria-modal="true" aria-label="Настройки">
+    <div class="sheet sheet-wide">
+      <div class="settings-header">
+        <h2>Настройки</h2>
+        <button class="icon-btn sm" id="closeSettingsBtn" aria-label="Закрыть">×</button>
+      </div>
+
+      <div class="settings-scroll">
+        <div class="settings-group-label">Оформление</div>
+        <div class="settings-group">
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Тема окна</div>
+              <div class="settings-row-sub">Автоматически подстраивается под Windows</div>
+            </div>
+            <div class="segmented" id="themeSegment">
+              <button class="seg-btn" data-theme-val="light">Светлая</button>
+              <button class="seg-btn" data-theme-val="dark">Тёмная</button>
+              <button class="seg-btn" data-theme-val="system">Авто</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Акцентный цвет</div>
+              <div class="settings-row-sub">Включая фирменный оранжевый Pro-акцент</div>
+            </div>
+            <div class="accent-swatches" id="accentSwatches">
+              <button class="swatch" data-accent-val="blue" style="--sw:#0A84FF" title="Синий (Apple Blue)"></button>
+              <button class="swatch" data-accent-val="orange" style="--sw:#FF9F0A" title="Оранжевый (Pro Orange)"></button>
+              <button class="swatch" data-accent-val="indigo" style="--sw:#5E5CE6" title="Индиго"></button>
+              <button class="swatch" data-accent-val="green" style="--sw:#30D158" title="Зелёный"></button>
+              <button class="swatch" data-accent-val="graphite" style="--sw:#8E8E93" title="Графит"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-group-label">Папка Steam</div>
+        <div class="settings-group">
+          <div class="settings-row col">
+            <div class="path-picker-row">
+              <input type="text" id="settingsSteamPath" class="mac-input" placeholder="Определяется автоматически" />
+              <button class="btn btn-secondary btn-sm" id="settingsBrowseSteamBtn">Обзор…</button>
+              <button class="btn btn-ghost btn-sm" id="settingsAutoSteamBtn">Авто</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-group-label">Области сканирования</div>
+        <div class="settings-group">
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Кэш и логи клиента Steam</div>
+              <div class="settings-row-sub">htmlcache, appcache/httpcache, дампы и логи Steam</div>
+            </div>
+            <label class="mac-switch-wrap">
+              <input type="checkbox" id="optSteamCache" class="mac-switch-input" />
+              <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Steam userdata (сейвы и скриншоты)</div>
+              <div class="settings-row-sub">По умолчанию снято с выбора — для ручной проверки</div>
+            </div>
+            <label class="mac-switch-wrap">
+              <input type="checkbox" id="optUserdata" class="mac-switch-input" />
+              <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Профиль Windows (Documents / AppData)</div>
+              <div class="settings-row-sub">Включая вложенные папки «Издатель / Игра»</div>
+            </div>
+            <label class="mac-switch-wrap">
+              <input type="checkbox" id="optProfile" class="mac-switch-input" />
+              <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Кэш видеодрайвера (GPU)</div>
+              <div class="settings-row-sub">NVIDIA, AMD, Intel, Direct3D Shader Cache</div>
+            </div>
+            <label class="mac-switch-wrap">
+              <input type="checkbox" id="optGpuCache" class="mac-switch-input" />
+              <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Дампы сбоев Windows (CrashDumps)</div>
+              <div class="settings-row-sub">Файлы .dmp в Local\CrashDumps</div>
+            </div>
+            <label class="mac-switch-wrap">
+              <input type="checkbox" id="optCrashdumps" class="mac-switch-input" />
+              <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Только Steam-дампы в CrashDumps</div>
+              <div class="settings-row-sub">Скрывать дампы сторонних программ (не-Steam всегда сняты с автовыбора)</div>
+            </div>
+            <label class="mac-switch-wrap">
+              <input type="checkbox" id="optSteamDumpsOnly" class="mac-switch-input" />
+              <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Другие лаунчеры (Epic / EA / Ubisoft / GOG)</div>
+              <div class="settings-row-sub">Кэши (CEF, webcache, логи), остатки Origin и удалённых лаунчеров</div>
+            </div>
+            <label class="mac-switch-wrap">
+              <input type="checkbox" id="optLaunchers" class="mac-switch-input" />
+              <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Античиты (EAC / BattlEye / EA AntiCheat)</div>
+              <div class="settings-row-sub">Кэши и службы удалённых игр (всегда сняты с автовыбора)</div>
+            </div>
+            <label class="mac-switch-wrap">
+              <input type="checkbox" id="optAnticheats" class="mac-switch-input" />
+              <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Реестр Windows (Uninstall)</div>
+              <div class="settings-row-sub">Остаточные ключи Steam App &lt;AppID&gt;</div>
+            </div>
+            <label class="mac-switch-wrap">
+              <input type="checkbox" id="optRegistry" class="mac-switch-input" />
+              <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-group-label">Поведение и безопасность</div>
+        <div class="settings-group">
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Автосканирование при запуске</div>
+              <div class="settings-row-sub">Сразу показывать актуальную картину при открытии</div>
+            </div>
+            <label class="mac-switch-wrap">
+              <input type="checkbox" id="optAutoScan" class="mac-switch-input" />
+              <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Резервная копия реестра (.reg)</div>
+              <div class="settings-row-sub">Автоматически сохранять ключи перед удалением</div>
+            </div>
+            <label class="mac-switch-wrap">
+              <input type="checkbox" id="optBackupReg" class="mac-switch-input" />
+              <span class="mac-switch-track"><span class="mac-switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Папка данных приложения</div>
+              <div class="settings-row-sub" id="settingsDataDirSub">%APPDATA%\OrphClean</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="settingsOpenDataBtn">Открыть</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-footer">
+        <span class="settings-hint">Настройки сохраняются автоматически</span>
+        <button class="btn btn-primary" id="settingsDoneBtn">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

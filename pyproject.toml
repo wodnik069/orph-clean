@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orph-clean"
+version = "1.0.0"
+description = "Safe leftover and cache cleaner for Steam, PC game launchers, and anti-cheats on Windows."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+  { name = "loney" }
+]
+keywords = ["windows", "cleaner", "steam", "gaming", "pywebview", "leftovers", "cache"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Win32 (MS Windows)",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: Microsoft :: Windows :: Windows 10",
+  "Operating System :: Microsoft :: Windows :: Windows 11",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: System :: Filesystems",
+  "Topic :: Utilities",
+]
+dependencies = [
+  "pywebview>=5.0,<7",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pyinstaller>=6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/wodnik069/orph-clean"
+Repository = "https://github.com/wodnik069/orph-clean"
+Issues = "https://github.com/wodnik069/orph-clean/issues"
+Releases = "https://github.com/wodnik069/orph-clean/releases"
+
+[project.scripts]
+orph-clean = "cleaner.cli:run_cli"
+
+[tool.setuptools.packages.find]
+include = ["cleaner*"]
+
+[tool.setuptools.package-data]
+cleaner = ["ui/*"]
